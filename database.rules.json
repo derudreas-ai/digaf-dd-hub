@@ -1,0 +1,35 @@
+{
+  "rules": {
+    "digaf_dire_dawa": {
+      ".read": false,
+      ".write": false,
+
+      "users": {
+        "$uid": {
+          ".read": "auth != null && (auth.uid === $uid || root.child('digaf_dire_dawa/users/' + auth.uid + '/role').val() === 'Senior Loan Officer' || root.child('digaf_dire_dawa/users/' + auth.uid + '/role').val() === 'Branch Manager' || root.child('digaf_dire_dawa/users/' + auth.uid + '/role').val() === 'Operational CEO')",
+          ".write": "auth != null && (root.child('digaf_dire_dawa/users/' + auth.uid + '/role').val() === 'Senior Loan Officer' || root.child('digaf_dire_dawa/users/' + auth.uid + '/role').val() === 'Branch Manager')"
+        }
+      },
+
+      "settings": {
+        "geofence": {
+          ".read": "auth != null && root.child('digaf_dire_dawa/users/' + auth.uid + '/role').exists()",
+          ".write": "auth != null && (root.child('digaf_dire_dawa/users/' + auth.uid + '/role').val() === 'Senior Loan Officer' || root.child('digaf_dire_dawa/users/' + auth.uid + '/role').val() === 'Branch Manager')",
+          ".validate": "newData.hasChildren(['lat', 'lng', 'radiusKm']) && newData.child('lat').isNumber() && newData.child('lng').isNumber() && newData.child('radiusKm').isNumber() && newData.child('radiusKm').val() > 0"
+        }
+      },
+
+      "entries": {
+        ".read": "auth != null && root.child('digaf_dire_dawa/users/' + auth.uid + '/role').exists()",
+
+        "$entryId": {
+          ".read": "auth != null && (root.child('digaf_dire_dawa/users/' + auth.uid + '/role').val() === 'Senior Loan Officer' || root.child('digaf_dire_dawa/users/' + auth.uid + '/role').val() === 'Branch Manager' || root.child('digaf_dire_dawa/users/' + auth.uid + '/role').val() === 'Operational CEO' || (root.child('digaf_dire_dawa/users/' + auth.uid + '/role').val() === 'Junior Loan Officer' && data.child('createdByUid').val() === auth.uid))",
+
+          ".write": "auth != null && ((root.child('digaf_dire_dawa/users/' + auth.uid + '/role').val() === 'Junior Loan Officer' && (!data.exists() || data.child('createdByUid').val() === auth.uid) && (!newData.exists() || newData.child('createdByUid').val() === auth.uid)) || root.child('digaf_dire_dawa/users/' + auth.uid + '/role').val() === 'Senior Loan Officer' || root.child('digaf_dire_dawa/users/' + auth.uid + '/role').val() === 'Branch Manager' || root.child('digaf_dire_dawa/users/' + auth.uid + '/role').val() === 'Operational CEO')",
+
+          ".validate": "!newData.exists() || (newData.hasChildren(['id', 'productType', 'clientRef', 'amountEtb', 'createdByUid', 'createdByRole', 'updatedAt']) && newData.child('id').val() === $entryId && newData.child('createdByUid').isString() && newData.child('productType').isString() && newData.child('clientRef').isString() && newData.child('amountEtb').isNumber() && newData.child('amountEtb').val() >= 0 && newData.child('updatedAt').isString())"
+        }
+      }
+    }
+  }
+}
