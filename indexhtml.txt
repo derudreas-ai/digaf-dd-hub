@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#5b21b6" />
+<title>Digaf Dire Dawa Daily Credit & Escalation Hub</title>
+<link rel="manifest" href="./manifest.json" />
+<style>
+:root {
+--violet: #5b21b6;
+--violet-dark: #4c1d95;
+--violet-soft: #f5f3ff;
+--border: #ddd6fe;
+--text: #1e1b4b;
+--muted: #6b7280;
+--ok: #065f46;
+--ok-bg: #d1fae5;
+--warn: #92400e;
+--warn-bg: #fef3c7;
+--err: #991b1b;
+--err-bg: #fee2e2;
+}
+
+* { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+body { margin: 0; background: var(--violet-soft); color: var(--text); }
+
+header {
+background: var(--violet);
+color: #fff;
+padding: 1rem 1.25rem;
+display: flex;
+justify-content: space-between;
+align-items: center;
+gap: 0.75rem;
+flex-wrap: wrap;
+}
+
+header h1 { margin: 0; font-size: 1.05rem; }
+header small { display: block; opacity: 0.88; font-size: 0.8rem; }
+
+.container { max-width: 860px; margin: 1.25rem auto; padding: 0 1rem; }
+.card {
+background: #fff;
+border: 1px solid var(--border);
+border-radius: 12px;
+padding: 1.25rem;
+margin-bottom: 1rem;
+box-shadow: 0 2px 8px rgba(91, 33, 182, 0.06);
+}
+
+label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; }
+select, input, textarea {
+width: 100%;
+padding: 0.65rem 0.75rem;
+border: 1px solid #cbd5e1;
+border-radius: 8px;
+margin-bottom: 0.9rem;
+font-size: 0.95rem;
+}
+
+button {
+background: var(--violet);
+color: #fff;
+border: none;
+border-radius: 8px;
+padding: 0.65rem 1rem;
+font-weight: 600;
+cursor: pointer;
+}
+button:hover { background: var(--violet-dark); }
+button.secondary { background: #ede9fe; color: var(--violet-dark); }
+button.secondary:hover { background: #ddd6fe; }
+
+.row { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; }
+.badge {
+display: inline-block;
+padding: 0.2rem 0.55rem;
+border-radius: 999px;
+font-size: 0.75rem;
+font-weight: 700;
+}
+.pending { background: var(--warn-bg); color: var(--warn); }
+.synced { background: var(--ok-bg); color: var(--ok); }
+.geo-ok { background: var(--ok-bg); color: var(--ok); }
+.geo-out { background: var(--err-bg); color: var(--err); }
+.geo-na { background: #e5e7eb; color: #374151; }
+
+.entry {
+border: 1px solid #e5e7eb;
+border-radius: 10px;
+padding: 0.85rem;
+margin-top: 0.75rem;
+background: #fafafa;
+}
+.gps-box {
+border: 1px dashed var(--border);
+background: #faf5ff;
+border-radius: 10px;
+padding: 0.75rem 0.9rem;
+margin-bottom: 0.9rem;
+}
+.muted { color: var(--muted); font-size: 0.85rem; }
+.hidden { display: none; }
+</style>
+</head>
+<body>
+<header>
+<div>
+<h1>Digaf Dire Dawa Daily Credit & Escalation Hub</h1>
+<small id="netStatus">Checking network...</small>
+</div>
+<div id="sessionControls" class="row hidden">
+<span id="activeRoleBadge" style="font-size:0.85rem;"></span>
+<button id="syncBtn" type="button" class="secondary">Sync Now (<span id="outboxCount">0</span>)</button>
+<button id="lockBtn" type="button" class="secondary">Lock Role</button>
+</div>
+</header>
+
+<main class="container">
+<!-- Step 1: Role-first PIN Sign-In -->
+<section id="loginView" class="card">
+<h2>Role PIN Sign-In</h2>
+<p class="muted">Select your reporting tier and enter your PIN to open your workspace.</p>
+
+<label for="roleSelect">Role</label>
+<select id="roleSelect">
+<option value="Junior Loan Officer">Junior Loan Officer</option>
+<option value="Senior Loan Officer">Senior Loan Officer (Admin)</option>
+<option value="Branch Manager">Branch Manager</option>
+<option value="Operational CEO">Operational CEO</option>
+</select>
+
+<label for="officerName">Name / ID (for field audit trail)</label>
+<input id="officerName" type="text" placeholder="e.g., Dereje Solomon or JLO-01" />
+
+<label for="pinInput">PIN</label>
+<input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="Enter PIN" />
+
+<button id="loginBtn" type="button">Sign In</button>
+<p id="loginError" class="muted" style="color:#b91c1c;"></p>
+</section>
+
+<!-- Step 2: Role-Scoped Workspace -->
+<section id="appView" class="hidden">
+<!-- Admin / Branch Geofence Settings (Senior Loan Officer & Branch Manager) -->
+<div id="geofenceAdminCard" class="card hidden">
+<h2>Dire Dawa GPS Geofence Controls</h2>
+<p class="muted">Configure center coordinates and allowed radius (in kilometers) for field check-ins.</p>
+<div class="row">
+<div style="flex:1; min-width:160px;">
+<label for="geoLatInput">Center Latitude</label>
+<input id="geoLatInput" type="number" step="0.0001" />
+</div>
+<div style="flex:1; min-width:160px;">
+<label for="geoLngInput">Center Longitude</label>
+<input id="geoLngInput" type="number" step="0.0001" />
+</div>
+<div style="flex:1; min-width:140px;">
+<label for="geoRadiusInput">Radius (km)</label>
+<input id="geoRadiusInput" type="number" step="0.5" min="1" />
+</div>
+</div>
+<button id="saveGeofenceBtn" type="button" class="secondary">Save Geofence Rules</button>
+<span id="geofenceSavedMsg" class="muted" style="margin-left:0.5rem;"></span>
+</div>
+
+<!-- Entry Form -->
+<div class="card">
+<h2>New Daily Credit / Escalation Entry</h2>
+<form id="entryForm">
+<label for="productType">Product / Type</label>
+<select id="productType">
+<option value="Minda 30">Minda 30</option>
+<option value="Demoz Salary Advance">Demoz Salary Advance</option>
+<option value="Escalation">Escalation</option>
+</select>
+
+<label for="clientRef">Client / Case Reference</label>
+<input id="clientRef" type="text" required placeholder="e.g., DD-2026-041" />
+
+<label for="amountEtb">Amount (ETB)</label>
+<input id="amountEtb" type="number" min="0" step="0.01" required placeholder="e.g., 15000" />
+
+<div class="gps-box">
+<div class="row" style="justify-content: space-between;">
+<strong>Dire Dawa GPS Check-In</strong>
+<span id="gpsStatusBadge" class="badge geo-na">Not checked</span>
+</div>
+<p id="gpsDetailText" class="muted" style="margin:0.4rem 0 0.65rem;">
+Capture your location before saving to verify presence within the Dire Dawa geofence.
+</p>
+<button id="checkGpsBtn" type="button" class="secondary">Check Dire Dawa GPS</button>
+</div>
+
+<label for="notes">Notes / Escalation Reason</label>
+<textarea id="notes" rows="2" placeholder="Add field notes or escalation details..."></textarea>
+
+<button type="submit">Save Locally & Queue Sync</button>
+</form>
+</div>
+
+<!-- Records Feed -->
+<div class="card">
+<div class="row" style="justify-content: space-between;">
+<h2 style="margin:0;">Records</h2>
+<span class="muted" id="scopeHint"></span>
+</div>
+<div id="recordsList"></div>
+</div>
+</section>
+</main>
+
+<script>
+// Replace with your Firebase Realtime Database root URL (keep trailing slash removed)
+// Example: "https://your-project-id-default-rtdb.firebaseio.com"
+const FIREBASE_DB_URL = "";
+
+// Default Dire Dawa geofence center (9.5931° N, 41.8661° E) and 15 km radius
+const DEFAULT_GEOFENCE = {
+lat: 9.5931,
+lng: 41.8661,
+radiusKm: 15
+};
+
+// Demo PINs for local starter testing — replace with hashed verification + Firebase rules
+const DEMO_PINS = {
+"Junior Loan Officer": "1111",
+"Senior Loan Officer": "2222",
+"Branch Manager": "3333",
+"Operational CEO": "4444"
+};
+
+const DB_NAME = "digaf_dire_dawa_hub_v2";
+const DB_VERSION = 1;
+let db;
+let currentUser = null;
+let geofenceConfig = { ...DEFAULT_GEOFENCE };
+let currentGpsCheck = null;
+
+function openDB() {
+return new Promise((resolve, reject) => {
+const req = indexedDB.open(DB_NAME, DB_VERSION);
+req.onupgradeneeded = (e) => {
+const database = e.target.result;
+if (!database.objectStoreNames.contains("entries")) {
+database.createObjectStore("entries", { keyPath: "id" });
+}
+if (!database.objectStoreNames.contains("outbox")) {
+database.createObjectStore("outbox", { keyPath: "opId" });
+}
+if (!database.objectStoreNames.contains("settings")) {
+database.createObjectStore("settings", { keyPath: "key" });
+}
+};
+req.onsuccess = () => resolve(req.result);
+req.onerror = () => reject(req.error);
+});
+}
+
+function txStore(storeName, mode = "readonly") {
+return db.transaction(storeName, mode).objectStore(storeName);
+}
+
+function getAll(storeName) {
+return new Promise((resolve, reject) => {
+const req = txStore(storeName).getAll();
+req.onsuccess = () => resolve(req.result);
+req.onerror = () => reject(req.error);
+});
+}
+
+function getSetting(key) {
+return new Promise((resolve, reject) => {
+const req = txStore("settings").get(key);
+req.onsuccess = () => resolve(req.result ? req.result.value : null);
+req.onerror = () => reject(req.error);
+});
+}
+
+function putItem(storeName, item) {
+return new Promise((resolve, reject) => {
+const req = txStore(storeName, "readwrite").put(item);
+req.onsuccess = () => resolve(item);
+req.onerror = () => reject(req.error);
+});
+}
+
+function deleteItem(storeName, key) {
+return new Promise((resolve, reject) => {
+const req = txStore(storeName, "readwrite").delete(key);
+req.onsuccess = () => resolve();
+req.onerror = () => reject(req.error);
+});
+}
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+const R = 6371;
+const toRad = (deg) => (deg * Math.PI) / 180;
+const dLat = toRad(lat2 - lat1);
+const dLon = toRad(lon2 - lon1);
+const a =
+Math.sin(dLat / 2) ** 2 +
+Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function renderGpsBadge() {
+const badge = document.getElementById("gpsStatusBadge");
+const text = document.getElementById("gpsDetailText");
+if (!currentGpsCheck) {
+badge.className = "badge geo-na";
+badge.textContent = "Not checked";
+text.textContent = Target geofence: ${geofenceConfig.lat.toFixed(4)}, ${geofenceConfig.lng.toFixed(4)} (${geofenceConfig.radiusKm} km radius).`;
+return;
+}
+
+if (currentGpsCheck.status === "INSIDE_GEOFENCE") {
+badge.className = "badge geo-ok";
+badge.textContent = Inside (${currentGpsCheck.distanceKm.toFixed(2)} km); } else if (currentGpsCheck.status === "OUTSIDE_GEOFENCE") { badge.className = "badge geo-out"; badge.textContent =Outside (${currentGpsCheck.distanceKm.toFixed(2)} km);
+} else {
+badge.className = "badge geo-na";
+badge.textContent = "GPS Unavailable";
+}
+text.textContent = currentGpsCheck.summary;
+}
+
+function captureDireDawaGps() {
+const btn = document.getElementById("checkGpsBtn");
+if (!("geolocation" in navigator)) {
+currentGpsCheck = {
+status: "UNAVAILABLE",
+summary: "Geolocation is not supported on this device/browser.",
+checkedAt: new Date().toISOString()
+};
+renderGpsBadge();
+return;
+}
+
+btn.disabled = true;
+btn.textContent = "Checking GPS...";
+
+navigator.geolocation.getCurrentPosition(
+(pos) => {
+const { latitude, longitude, accuracy } = pos.coords;
+const distKm = haversineKm(latitude, longitude, geofenceConfig.lat, geofenceConfig.lng);
+const inside = distKm <= geofenceConfig.radiusKm;
+
+currentGpsCheck = {
+status: inside ? "INSIDE_GEOFENCE" : "OUTSIDE_GEOFENCE",
+lat: latitude,
+lng: longitude,
+accuracyMeters: Math.round(accuracy),
+distanceKm: Number(distKm.toFixed(2)),
+radiusKm: geofenceConfig.radiusKm,
+checkedAt: new Date().toISOString(),
+summary: ``${inside ? "Within" : "Outside"} Dire Dawa geofence ({Math.round(accuracy)} m).}; renderGpsBadge(); btn.disabled = false; btn.textContent = "Recheck Dire Dawa GPS"; }, (err) =&gt; { currentGpsCheck = { status: "UNAVAILABLE", summary:GPS check failed (${err.message}). Entry can still be queued offline with status UNAVAILABLE.,
+checkedAt: new Date().toISOString()
+};
+renderGpsBadge();
+btn.disabled = false;
+btn.textContent = "Retry Dire Dawa GPS";
+},
+{ enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+);
+}
+
+function updateNetworkBadge() {
+const el = document.getElementById("netStatus");
+const fbConfigured = Boolean(FIREBASE_DB_URL);
+if (!navigator.onLine) {
+el.textContent = "Offline • Saving locally to IndexedDB outbox";
+} else if (!fbConfigured) {
+el.textContent = "Online • Set FIREBASE_DB_URL in index.html to push/pull cloud data";
+} else {
+el.textContent = "Online • Connected to Firebase Realtime Database";
+}
+}
+
+async function refreshOutboxCount() {
+const outbox = await getAll("outbox");
+document.getElementById("outboxCount").textContent = outbox.length;
+}
+
+function canSeeAllRecords(role) {
+return role === "Senior Loan Officer" || role === "Branch Manager" || role === "Operational CEO";
+}
+
+function canManageGeofence(role) {
+return role === "Senior Loan Officer" || role === "Branch Manager";
+}
+
+async function renderRecords() {
+if (!currentUser) return;
+const allEntries = await getAll("entries");
+const visible = allEntries.filter((item) => {
+if (item.deletedAt) return false;
+if (canSeeAllRecords(currentUser.role)) return true;
+return item.createdByName === currentUser.name;
+});
+
+visible.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+document.getElementById("scopeHint").textContent = canSeeAllRecords(currentUser.role)
+? Scope:${currentUser.role} branch/oversight view:Scope: Own entries only (${currentUser.name});
+
+const list = document.getElementById("recordsList");
+if (!visible.length) {
+list.innerHTML = <p class="muted"&gt;No entries recorded yet.&lt;/p>;
+return;
+}
+
+list.innerHTML = visible.map((item) => {
+const gps = item.gpsCheck || { status: "UNAVAILABLE", summary: "No GPS check attached" };
+const gpsBadgeClass =
+gps.status === "INSIDE_GEOFENCE" ? "geo-ok" :
+gps.status === "OUTSIDE_GEOFENCE" ? "geo-out" : "geo-na";
+
+return &lt;div class="entry"&gt; &lt;div class="row" style="justify-content: space-between;"&gt; &lt;strong&gt;${escapeHtml(item.productType)} — {gpsBadgeClass}">{item.syncStatus === "synced" ? "synced" : "pending"}">{Number(item.amountEtb).toLocaleString()} • By {escapeHtml(item.createdByRole)}) • {escapeHtml(gps.summary)}</div>
+latex
+{item.notes ? `<p style="margin:0.45rem 0 0;"&gt;
+
+{escapeHtml(item.notes)}</p>: ""} &lt;/div&gt;;
+}).join("");
+}
+
+function escapeHtml(str) {
+return String(str)
+.replace(/&/g, "&")
+.replace(/</g, "<")
+.replace(/>/g, ">")
+.replace(/"/g, """);
+}
+
+async function pushToFirebase(outboxItem) {
+if (!navigator.onLine) throw new Error("Device is offline");
+if (!FIREBASE_DB_URL) throw new Error("FIREBASE_DB_URL is not configured");
+
+const baseUrl = FIREBASE_DB_URL.replace(//+{baseUrl}/digaf_dire_dawa/entries/${encodeURIComponent(outboxItem.recordId)}.json;
+
+const res = await fetch(url, {
+method: "PUT",
+headers: { "Content-Type": "application/json" },
+body: JSON.stringify(payloadToSend)
+});
+
+if (!res.ok) {
+throw new Error(Firebase push failed with status${res.status}`);
+}
+return res.json();
+}
+
+async function pullFromFirebase() {
+if (!navigator.onLine || !FIREBASE_DB_URL) return;
+const baseUrl = FIREBASE_DB_URL.replace(//+{baseUrl}/digaf_dire_dawa/entries.json`);
+if (!res.ok) return;
+
+const remoteMap = await res.json();
+if (!remoteMap || typeof remoteMap !== "object") return;
+
+const localEntries = await getAll("entries");
+const localById = new Map(localEntries.map((e) => [e.id, e]));
+
+for (const [id, remoteItem] of Object.entries(remoteMap)) {
+if (!remoteItem || typeof remoteItem !== "object") continue;
+const normalized = { ...remoteItem, id: remoteItem.id || id, syncStatus: "synced" };
+const existing = localById.get(normalized.id);
+
+if (!existing || existing.syncStatus === "synced" || normalized.updatedAt >= existing.updatedAt) {
+await putItem("entries", normalized);
+}
+}
+}
+
+async function syncOutbox() {
+updateNetworkBadge();
+if (!navigator.onLine || !FIREBASE_DB_URL) return;
+
+const outbox = await getAll("outbox");
+outbox.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+
+for (const op of outbox) {
+try {
+await pushToFirebase(op);
+const entries = await getAll("entries");
+const target = entries.find((e) => e.id === op.recordId);
+if (target) {
+target.syncStatus = "synced";
+await putItem("entries", target);
+}
+await deleteItem("outbox", op.opId);
+} catch (err) {
+console.warn("Sync paused:", err.message);
+break;
+}
+}
+
+await pullFromFirebase();
+await refreshOutboxCount();
+await renderRecords();
+}
+
+function applyRoleWorkspaceUI() {
+const showGeoAdmin = currentUser && canManageGeofence(currentUser.role);
+document.getElementById("geofenceAdminCard").classList.toggle("hidden", !showGeoAdmin);
+document.getElementById("geoLatInput").value = geofenceConfig.lat;
+document.getElementById("geoLngInput").value = geofenceConfig.lng;
+document.getElementById("geoRadiusInput").value = geofenceConfig.radiusKm;
+renderGpsBadge();
+}
+
+document.getElementById("saveGeofenceBtn").addEventListener("click", async () => {
+const lat = Number(document.getElementById("geoLatInput").value);
+const lng = Number(document.getElementById("geoLngInput").value);
+const radiusKm = Number(document.getElementById("geoRadiusInput").value);
+
+if (Number.isNaN(lat) || Number.isNaN(lng) || Number.isNaN(radiusKm) || radiusKm <= 0) {
+document.getElementById("geofenceSavedMsg").textContent = "Enter valid coordinates and a positive radius.";
+return;
+}
+
+geofenceConfig = { lat, lng, radiusKm };
+await putItem("settings", { key: "dire_dawa_geofence", value: geofenceConfig });
+renderGpsBadge();
+document.getElementById("geofenceSavedMsg").textContent = "Saved geofence rules.";
+});
+
+document.getElementById("checkGpsBtn").addEventListener("click", captureDireDawaGps);
+
+document.getElementById("loginBtn").addEventListener("click", async () => {
+const role = document.getElementById("roleSelect").value;
+const name = document.getElementById("officerName").value.trim() || role;
+const pin = document.getElementById("pinInput").value.trim();
+const errEl = document.getElementById("loginError");
+
+if (pin !== DEMO_PINS[role]) {
+errEl.textContent = "Invalid PIN for selected role.";
+return;
+}
+
+errEl.textContent = "";
+currentUser = { role, name };
+sessionStorage.setItem("digaf_session", JSON.stringify(currentUser));
+
+document.getElementById("loginView").classList.add("hidden");
+document.getElementById("appView").classList.remove("hidden");
+document.getElementById("sessionControls").classList.remove("hidden");
+document.getElementById("activeRoleBadge").textContent = ${name} • ${role};
+
+applyRoleWorkspaceUI();
+await refreshOutboxCount();
+await renderRecords();
+if (navigator.onLine && FIREBASE_DB_URL) {
+await pullFromFirebase();
+await renderRecords();
+}
+});
+
+document.getElementById("lockBtn").addEventListener("click", () => {
+currentUser = null;
+currentGpsCheck = null;
+sessionStorage.removeItem("digaf_session");
+document.getElementById("pinInput").value = "";
+document.getElementById("appView").classList.add("hidden");
+document.getElementById("sessionControls").classList.add("hidden");
+document.getElementById("loginView").classList.remove("hidden");
+});
+
+document.getElementById("entryForm").addEventListener("submit", async (e) => {
+e.preventDefault();
+if (!currentUser) return;
+
+const now = new Date().toISOString();
+const id = crypto.randomUUID
+? crypto.randomUUID()
+: rec_${Date.now()}_${Math.random().toString(36).slice(2, 7)};
+
+const record = {
+id,
+productType: document.getElementById("productType").value,
+clientRef: document.getElementById("clientRef").value.trim(),
+amountEtb: Number(document.getElementById("amountEtb").value),
+notes: document.getElementById("notes").value.trim(),
+gpsCheck: currentGpsCheck || {
+status: "UNAVAILABLE",
+summary: "GPS check not run before saving",
+checkedAt: now
+},
+createdByName: currentUser.name,
+createdByRole: currentUser.role,
+createdAt: now,
+updatedAt: now,
+deletedAt: null,
+syncStatus: "pending"
+};
+
+const outboxOp = {
+opId: op_${Date.now()}_${Math.random().toString(36).slice(2, 7)},
+type: "UPSERT_ENTRY",
+recordId: record.id,
+payload: record,
+createdAt: now
+};
+
+await putItem("entries", record);
+await putItem("outbox", outboxOp);
+currentGpsCheck = null;
+renderGpsBadge();
+e.target.reset();
+
+await refreshOutboxCount();
+await renderRecords();
+
+if (navigator.onLine && FIREBASE_DB_URL) {
+await syncOutbox();
+}
+});
+
+document.getElementById("syncBtn").addEventListener("click", syncOutbox);
+window.addEventListener("online", () => {
+updateNetworkBadge();
+syncOutbox();
+});
+window.addEventListener("offline", updateNetworkBadge);
+
+(async function init() {
+updateNetworkBadge();
+db = await openDB();
+
+const savedGeo = await getSetting("dire_dawa_geofence");
+if (savedGeo) {
+geofenceConfig = { ...DEFAULT_GEOFENCE, ...savedGeo };
+}
+
+if ("serviceWorker" in navigator) {
+navigator.serviceWorker.register("./sw.js").catch((err) => {
+console.warn("Service worker registration failed:", err);
+});
+}
+
+const savedSession = sessionStorage.getItem("digaf_session");
+if (savedSession) {
+currentUser = JSON.parse(savedSession);
+document.getElementById("loginView").classList.add("hidden");
+document.getElementById("appView").classList.remove("hidden");
+document.getElementById("sessionControls").classList.remove("hidden");
+document.getElementById("activeRoleBadge").textContent = ${currentUser.name} • ${currentUser.role};
+applyRoleWorkspaceUI();
+}
+
+await refreshOutboxCount();
+await renderRecords();
+})();
+</script>
+</body>
+</html>
